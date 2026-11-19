@@ -303,6 +303,77 @@ class TestKmipServer(testtools.TestCase):
                 )
                 s._logger.exception.assert_called_once_with(test_exception)
 
+    def test_get_address_family(self):
+        """
+        Test that only IPv6 literals select the IPv6 address family.
+        """
+        cases = [
+            ('127.0.0.1', socket.AF_INET),
+            ('0.0.0.0', socket.AF_INET),
+            ('localhost', socket.AF_INET),
+            ('kmip.example.com', socket.AF_INET),
+            ('::', socket.AF_INET6),
+            ('::1', socket.AF_INET6),
+            ('2001:db8::10', socket.AF_INET6),
+        ]
+        for hostname, family in cases:
+            self.assertEqual(
+                family,
+                server.KmipServer._get_address_family(hostname)
+            )
+
+    @mock.patch('multiprocessing.Manager')
+    @mock.patch('kmip.services.server.monitor.PolicyDirectoryMonitor')
+    @mock.patch('kmip.services.server.engine.KmipEngine')
+    @mock.patch('kmip.services.server.server.KmipServer._setup_logging')
+    def test_start_ipv6(self,
+                        logging_mock,
+                        engine_mock,
+                        monitor_mock,
+                        manager_mock):
+        """
+        Test that starting the KmipServer on an IPv6 address creates an IPv6
+        socket that also accepts IPv4-mapped connections.
+        """
+        a_mock = mock.MagicMock()
+        b_mock = mock.MagicMock()
+
+        s = server.KmipServer(
+            hostname='::',
+            port=5696,
+            auth_suite='Basic',
+            config_path=None,
+            policy_path=None,
+            tls_cipher_suites='TLS_RSA_WITH_AES_128_CBC_SHA'
+        )
+        s._logger = mock.MagicMock()
+
+        with mock.patch('socket.socket') as socket_mock:
+            with mock.patch('ssl.SSLContext') as ssl_mock:
+                socket_mock.return_value = a_mock
+                ssl_mock.return_value.wrap_socket.return_value = b_mock
+                ssl_mock.return_value.load_cert_chain.return_value = None
+
+                s.start()
+
+                socket_mock.assert_called_once_with(
+                    socket.AF_INET6,
+                    socket.SOCK_STREAM
+                )
+                a_mock.setsockopt.assert_any_call(
+                    socket.SOL_SOCKET,
+                    socket.SO_REUSEADDR,
+                    1
+                )
+                a_mock.setsockopt.assert_any_call(
+                    socket.IPPROTO_IPV6,
+                    socket.IPV6_V6ONLY,
+                    0
+                )
+                b_mock.bind.assert_called_once_with(('::', 5696))
+
+        self.assertTrue(s._is_serving)
+
     @mock.patch('kmip.services.server.engine.KmipEngine')
     @mock.patch('kmip.services.server.server.KmipServer._setup_logging')
     def test_stop(self, logging_mock, engine_mock):

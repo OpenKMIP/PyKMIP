@@ -69,8 +69,10 @@ different configuration values:
 The different configuration options are defined below:
 
 * ``hostname``
-    A string representing either a hostname in Internet domain notation or an
-    IPv4 address.
+    A string representing either a hostname in Internet domain notation, an
+    IPv4 address, or an IPv6 address. An IPv6 address makes the server open an
+    IPv6 socket. Use ``::`` to accept both IPv6 and IPv4 clients. A hostname
+    always binds over IPv4.
 * ``port``
     An integer representing a port number. Recommended to be ``5696``
     according to the KMIP specification.
