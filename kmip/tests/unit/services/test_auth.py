@@ -13,7 +13,6 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
-import pytest
 import ssl
 import testtools
 
@@ -39,7 +38,7 @@ class TestBasicAuthenticationSuite(testtools.TestCase):
         protocol = suite.protocol
 
         self.assertIsInstance(protocol, int)
-        self.assertEqual(ssl.PROTOCOL_TLSv1, suite.protocol)
+        self.assertEqual(ssl.PROTOCOL_TLS_SERVER, suite.protocol)
 
     def test_ciphers(self):
         suite = auth.BasicAuthenticationSuite()
@@ -119,8 +118,6 @@ class TestBasicAuthenticationSuite(testtools.TestCase):
         self.assertIn('DHE-RSA-AES256-SHA', suites)
 
 
-@pytest.mark.skipif(not hasattr(ssl, 'PROTOCOL_TLSv1_2'),
-                    reason="Requires ssl.PROTOCOL_TLSv1_2")
 class TestTLS12AuthenticationSuite(testtools.TestCase):
     """
     A test suite for the TLS12AuthenticationSuite.
@@ -140,7 +137,7 @@ class TestTLS12AuthenticationSuite(testtools.TestCase):
         protocol = suite.protocol
 
         self.assertIsInstance(protocol, int)
-        self.assertEqual(ssl.PROTOCOL_TLSv1_2, suite.protocol)
+        self.assertEqual(ssl.PROTOCOL_TLS_SERVER, suite.protocol)
 
     def test_ciphers(self):
         suite = auth.TLS12AuthenticationSuite()
