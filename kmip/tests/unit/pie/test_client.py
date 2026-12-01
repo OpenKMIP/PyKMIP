@@ -65,7 +65,7 @@ class TestProxyKmipClient(testtools.TestCase):
             cert='/example/path/to/cert',
             key='/example/path/to/key',
             ca='/example/path/to/ca',
-            ssl_version=ssl.PROTOCOL_TLSv1,
+            ssl_version=ssl.PROTOCOL_TLS_CLIENT,
             username='username',
             password='password',
             config='test')
