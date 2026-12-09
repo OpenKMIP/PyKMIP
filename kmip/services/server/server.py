@@ -14,6 +14,7 @@
 # under the License.
 
 import copy
+import ipaddress
 import logging
 import logging.handlers as handlers
 import multiprocessing
@@ -228,6 +229,18 @@ class KmipServer(object):
         if database_path:
             self.config.set_setting('database_path', database_path)
 
+    @staticmethod
+    def _get_address_family(hostname):
+        # Only an IPv6 literal switches the family. Host names keep the
+        # IPv4 behavior so existing configs bind exactly as before.
+        try:
+            address = ipaddress.ip_address(six.text_type(hostname))
+        except ValueError:
+            return socket.AF_INET
+        if address.version == 6:
+            return socket.AF_INET6
+        return socket.AF_INET
+
     def start(self):
         """
         Prepare the server to start serving connections.
@@ -268,8 +281,17 @@ class KmipServer(object):
 
         # Create a TCP stream socket and configure it for immediate reuse.
         socket.setdefaulttimeout(10)
-        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        family = self._get_address_family(self.config.settings.get('hostname'))
+        self._socket = socket.socket(family, socket.SOCK_STREAM)
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if family == socket.AF_INET6:
+            # Accept IPv4-mapped clients on '::' no matter what the OS default
+            # for bindv6only is.
+            self._socket.setsockopt(
+                socket.IPPROTO_IPV6,
+                socket.IPV6_V6ONLY,
+                0
+            )
 
         self._logger.debug(
             "Configured cipher suites: {0}".format(
