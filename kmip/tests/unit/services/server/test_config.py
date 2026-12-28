@@ -878,3 +878,40 @@ class TestKmipServerConfig(testtools.TestCase):
             *args
         )
         self.assertNotEqual(1, c.settings.get('database_path'))
+
+    def test_set_log_message_encodings(self):
+        """
+        Test that the log_message_encodings configuration property can be set
+        correctly, and that it is disabled by default.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        self.assertEqual(False, c.settings.get('log_message_encodings'))
+
+        c._set_log_message_encodings(True)
+        self.assertEqual(True, c.settings.get('log_message_encodings'))
+
+        c._set_log_message_encodings(None)
+        self.assertEqual(False, c.settings.get('log_message_encodings'))
+
+        c.set_setting('log_message_encodings', True)
+        self.assertEqual(True, c.settings.get('log_message_encodings'))
+
+    def test_set_log_message_encodings_invalid_value(self):
+        """
+        Test that the right error is raised when an invalid value is used to
+        set the log_message_encodings configuration property.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        args = ('invalid', )
+        self.assertRaisesRegex(
+            exceptions.ConfigurationError,
+            "The flag enabling the logging of message encodings must be a "
+            "boolean.",
+            c._set_log_message_encodings,
+            *args
+        )
+        self.assertEqual(False, c.settings.get('log_message_encodings'))

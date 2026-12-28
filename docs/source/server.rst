@@ -121,10 +121,17 @@ The different configuration options are defined below:
     A string indicating what the base logging level should be for the server.
     Options include: DEBUG, INFO, WARNING, ERROR, and CRITICAL. The DEBUG
     log level logs the most information, the CRITICAL log level logs the
-    least.
+    least. The DEBUG log level does not include message contents unless
+    ``log_message_encodings`` is enabled.
 * ``database_path``
     A string representing a path to a SQLite database file. The server will
     store all managed objects (e.g., keys, certificates) in this file.
+* ``log_message_encodings``
+    A boolean indicating whether or not the complete encodings of all request
+    and response messages should be written to the log at the DEBUG logging
+    level. These encodings contain all transferred secrets, including key
+    material, in the clear. Only enable this for debugging with test data.
+    Only set via the configuration file. Defaults to ``False``.
 
 .. note::
    When installing PyKMIP and deploying the server, you must manually set up

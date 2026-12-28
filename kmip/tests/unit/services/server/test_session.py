@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 
+import binascii
 import datetime
 import mock
 import socket
@@ -820,6 +821,56 @@ class TestKmipSession(testtools.TestCase):
         kmip_session._receive_bytes.assert_any_call(0)
 
         self.assertEqual(expected.buffer, observed.buffer)
+
+    def test_message_encodings_not_logged_by_default(self):
+        """
+        Test that the session does not log request and response encodings,
+        which contain key material, unless explicitly enabled.
+        """
+        content = b'\x00\x00\x00\x00\x00\x00\x00\x00'
+
+        kmip_session = session.KmipSession(None, None, None, 'name')
+        kmip_session._logger = mock.MagicMock()
+        kmip_session._connection = mock.MagicMock()
+        kmip_session._connection.recv = mock.MagicMock(
+            side_effect=[content]
+        )
+
+        kmip_session._receive_bytes(8)
+        kmip_session._send_response(content)
+
+        kmip_session._logger.debug.assert_not_called()
+        kmip_session._connection.sendall.assert_called_once_with(content)
+
+    def test_message_encodings_logged_when_enabled(self):
+        """
+        Test that the session logs request and response encodings when the
+        log_message_encodings flag is set.
+        """
+        content = b'\x00\x00\x00\x00\x00\x00\x00\x00'
+
+        kmip_session = session.KmipSession(
+            None,
+            None,
+            None,
+            'name',
+            log_message_encodings=True
+        )
+        kmip_session._logger = mock.MagicMock()
+        kmip_session._connection = mock.MagicMock()
+        kmip_session._connection.recv = mock.MagicMock(
+            side_effect=[content]
+        )
+
+        kmip_session._receive_bytes(8)
+        kmip_session._send_response(content)
+
+        kmip_session._logger.debug.assert_any_call(
+            "Request encoding: {}".format(binascii.hexlify(content))
+        )
+        kmip_session._logger.debug.assert_any_call(
+            "Response encoding: {}".format(binascii.hexlify(content))
+        )
 
     def test_receive_bytes(self):
         """

@@ -43,7 +43,8 @@ class KmipSession(threading.Thread):
                  address,
                  name=None,
                  enable_tls_client_auth=True,
-                 auth_settings=None):
+                 auth_settings=None,
+                 log_message_encodings=False):
         """
         Create a KmipSession.
 
@@ -65,6 +66,10 @@ class KmipSession(threading.Thread):
                 name of the 'auth:' settings block from the server config file,
                 and (2) a dictionary of configuration settings for a specific
                 authentication plugin. Optional, defaults to None.
+            log_message_encodings (bool): A flag that enables debug logging
+                of the complete request and response message encodings.
+                These encodings contain all transferred key material in the
+                clear. Optional, defaults to False.
         """
         super(KmipSession, self).__init__(
             group=None,
@@ -84,6 +89,7 @@ class KmipSession(threading.Thread):
 
         self._enable_tls_client_auth = enable_tls_client_auth
         self._auth_settings = [] if auth_settings is None else auth_settings
+        self._log_message_encodings = log_message_encodings
 
         self._session_time = time.time()
         self._max_buffer_size = 4096
@@ -353,14 +359,18 @@ class KmipSession(threading.Thread):
                 "does not match the advertised header length."
             )
         else:
-            self._logger.debug(
-                "Request encoding: {}".format(binascii.hexlify(message))
-            )
+            if self._log_message_encodings:
+                self._logger.debug(
+                    "Request encoding: {}".format(binascii.hexlify(message))
+                )
             return message
 
     def _send_response(self, data):
         if len(data) > 0:
-            self._logger.debug(
-                "Response encoding: {}".format(binascii.hexlify(bytes(data)))
-            )
+            if self._log_message_encodings:
+                self._logger.debug(
+                    "Response encoding: {}".format(
+                        binascii.hexlify(bytes(data))
+                    )
+                )
             self._connection.sendall(bytes(data))
