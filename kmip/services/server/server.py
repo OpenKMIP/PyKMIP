@@ -158,6 +158,7 @@ class KmipServer(object):
             self.auth_suite = auth.BasicAuthenticationSuite(cipher_suites)
 
         self._session_id = 1
+        self._sessions = []
         self._is_serving = False
 
     def _setup_logging(self, path):
@@ -445,6 +446,25 @@ class KmipServer(object):
             )
         )
 
+        # Sessions are created before the TLS handshake, so the number of
+        # session threads must be bounded for unauthenticated peers too.
+        self._sessions = [x for x in self._sessions if x.is_alive()]
+        max_connections = self.config.settings.get('max_connections')
+        if max_connections and len(self._sessions) >= max_connections:
+            self._logger.warning(
+                "Rejecting connection from {0}:{1}. The maximum number of "
+                "connections ({2}) has been reached.".format(
+                    address[0],
+                    address[1],
+                    max_connections
+                )
+            )
+            try:
+                connection.close()
+            except Exception as e:
+                self._logger.exception(e)
+            return
+
         session_name = "{0:08}".format(self._session_id)
         self._session_id += 1
 
@@ -469,6 +489,7 @@ class KmipServer(object):
             )
             s.daemon = True
             s.start()
+            self._sessions.append(s)
         except Exception as e:
             self._logger.warning(
                 "Failure occurred while starting session: {0}".format(

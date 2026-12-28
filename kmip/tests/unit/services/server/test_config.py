@@ -878,3 +878,41 @@ class TestKmipServerConfig(testtools.TestCase):
             *args
         )
         self.assertNotEqual(1, c.settings.get('database_path'))
+
+    def test_set_max_connections(self):
+        """
+        Test that the max_connections configuration property can be set
+        correctly, and that it has a bounded default.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        self.assertEqual(128, c.settings.get('max_connections'))
+
+        c._set_max_connections(16)
+        self.assertEqual(16, c.settings.get('max_connections'))
+
+        c._set_max_connections(None)
+        self.assertEqual(128, c.settings.get('max_connections'))
+
+        c.set_setting('max_connections', 32)
+        self.assertEqual(32, c.settings.get('max_connections'))
+
+    def test_set_max_connections_invalid_value(self):
+        """
+        Test that the right error is raised when an invalid value is used to
+        set the max_connections configuration property.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        for value in [0, -1, 'invalid', True, 1.5]:
+            args = (value, )
+            self.assertRaisesRegex(
+                exceptions.ConfigurationError,
+                "The maximum number of connections must be a positive "
+                "integer.",
+                c._set_max_connections,
+                *args
+            )
+        self.assertEqual(128, c.settings.get('max_connections'))
