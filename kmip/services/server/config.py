@@ -37,6 +37,7 @@ class KmipServerConfig(object):
         self.settings['tls_cipher_suites'] = []
         self.settings['logging_level'] = logging.INFO
         self.settings['auth_plugins'] = []
+        self.settings['tls_client_cert_fingerprints'] = []
 
         self._expected_settings = [
             'hostname',
@@ -51,7 +52,8 @@ class KmipServerConfig(object):
             'enable_tls_client_auth',
             'tls_cipher_suites',
             'logging_level',
-            'database_path'
+            'database_path',
+            'tls_client_cert_fingerprints'
         ]
 
     def set_setting(self, setting, value):
@@ -95,8 +97,10 @@ class KmipServerConfig(object):
             self._set_tls_cipher_suites(value)
         elif setting == 'logging_level':
             self._set_logging_level(value)
-        else:
+        elif setting == 'database_path':
             self._set_database_path(value)
+        else:
+            self._set_tls_client_cert_fingerprints(value)
 
     def load_settings(self, path):
         """
@@ -183,6 +187,10 @@ class KmipServerConfig(object):
             )
         if parser.has_option('server', 'database_path'):
             self._set_database_path(parser.get('server', 'database_path'))
+        if parser.has_option('server', 'tls_client_cert_fingerprints'):
+            self._set_tls_client_cert_fingerprints(
+                parser.get('server', 'tls_client_cert_fingerprints')
+            )
 
     def _set_hostname(self, value):
         if isinstance(value, str):
@@ -349,3 +357,30 @@ class KmipServerConfig(object):
                 "The database path, if specified, must be a valid path to a "
                 "SQLite database file."
             )
+
+    def _set_tls_client_cert_fingerprints(self, value):
+        if not value:
+            self.settings['tls_client_cert_fingerprints'] = []
+            return
+        if isinstance(value, str):
+            value = value.replace(',', ' ').split()
+
+        message = (
+            "The TLS client certificate fingerprints must be a set of "
+            "strings, each representing the SHA-256 fingerprint of a "
+            "certificate as 64 hexadecimal digits."
+        )
+        if not isinstance(value, list):
+            raise exceptions.ConfigurationError(message)
+
+        fingerprints = []
+        for entry in value:
+            if not isinstance(entry, str):
+                raise exceptions.ConfigurationError(message)
+            fingerprint = entry.replace(':', '').lower()
+            if len(fingerprint) != 64 or \
+                    any(x not in '0123456789abcdef' for x in fingerprint):
+                raise exceptions.ConfigurationError(message)
+            if fingerprint not in fingerprints:
+                fingerprints.append(fingerprint)
+        self.settings['tls_client_cert_fingerprints'] = fingerprints

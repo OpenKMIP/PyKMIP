@@ -113,6 +113,16 @@ The different configuration options are defined below:
     on client certificates to verify that they can be used to derive client
     identity. This setting is enabled by default for backwards compatibility
     and must be explicitly disabled if this behavior is not desired.
+* ``tls_client_cert_fingerprints``
+    A list of strings, separated by whitespace or commas, each representing
+    the SHA-256 fingerprint of a client certificate as 64 hexadecimal digits
+    (colons are allowed). If set, only clients presenting one of these
+    certificates are served; any other certificate is rejected even if it was
+    issued by the trusted certificate authority. This binds access to
+    specific certificates instead of to the common name alone and allows
+    access to be withdrawn from a single certificate by removing its
+    fingerprint. Only set via the configuration file. Defaults to an empty
+    list, which allows every certificate that passes TLS verification.
 * ``tls_cipher_suites``
     A list of strings representing the set of cipher suites to use when
     establishing TLS connections with new clients. Enable debug logging for

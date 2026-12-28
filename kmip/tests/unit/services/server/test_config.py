@@ -878,3 +878,49 @@ class TestKmipServerConfig(testtools.TestCase):
             *args
         )
         self.assertNotEqual(1, c.settings.get('database_path'))
+
+    def test_set_tls_client_cert_fingerprints(self):
+        """
+        Test that the tls_client_cert_fingerprints configuration property
+        can be set correctly and is normalized.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        self.assertEqual([], c.settings.get('tls_client_cert_fingerprints'))
+
+        a = 'AB:' * 31 + 'AB'
+        b = 'cd' * 32
+        c._set_tls_client_cert_fingerprints('{0},\n    {1} {1}'.format(a, b))
+        self.assertEqual(
+            ['ab' * 32, 'cd' * 32],
+            c.settings.get('tls_client_cert_fingerprints')
+        )
+
+        c._set_tls_client_cert_fingerprints(None)
+        self.assertEqual([], c.settings.get('tls_client_cert_fingerprints'))
+
+        c.set_setting('tls_client_cert_fingerprints', [b])
+        self.assertEqual(
+            ['cd' * 32],
+            c.settings.get('tls_client_cert_fingerprints')
+        )
+
+    def test_set_tls_client_cert_fingerprints_invalid_value(self):
+        """
+        Test that the right error is raised when an invalid value is used to
+        set the tls_client_cert_fingerprints configuration property.
+        """
+        c = config.KmipServerConfig()
+        c._logger = mock.MagicMock()
+
+        for value in [1, 'abcd', 'zz' * 32, ['ab' * 32, 0], 'ab' * 33]:
+            args = (value, )
+            self.assertRaisesRegex(
+                exceptions.ConfigurationError,
+                "The TLS client certificate fingerprints must be a set of "
+                "strings",
+                c._set_tls_client_cert_fingerprints,
+                *args
+            )
+        self.assertEqual([], c.settings.get('tls_client_cert_fingerprints'))

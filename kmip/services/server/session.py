@@ -22,6 +22,7 @@ import threading
 import time
 
 from cryptography import x509
+from cryptography.hazmat.primitives import hashes
 
 from kmip.core import enums
 from kmip.core import exceptions
@@ -43,7 +44,8 @@ class KmipSession(threading.Thread):
                  address,
                  name=None,
                  enable_tls_client_auth=True,
-                 auth_settings=None):
+                 auth_settings=None,
+                 allowed_cert_fingerprints=None):
         """
         Create a KmipSession.
 
@@ -65,6 +67,11 @@ class KmipSession(threading.Thread):
                 name of the 'auth:' settings block from the server config file,
                 and (2) a dictionary of configuration settings for a specific
                 authentication plugin. Optional, defaults to None.
+            allowed_cert_fingerprints (list): A list of strings, each the
+                lowercase hexadecimal SHA-256 fingerprint of a client
+                certificate that is allowed to use the server. If the list
+                is empty, any certificate that passes TLS verification is
+                allowed. Optional, defaults to None.
         """
         super(KmipSession, self).__init__(
             group=None,
@@ -84,6 +91,10 @@ class KmipSession(threading.Thread):
 
         self._enable_tls_client_auth = enable_tls_client_auth
         self._auth_settings = [] if auth_settings is None else auth_settings
+        self._allowed_cert_fingerprints = (
+            [] if allowed_cert_fingerprints is None
+            else allowed_cert_fingerprints
+        )
 
         self._session_time = time.time()
         self._max_buffer_size = 4096
@@ -155,6 +166,16 @@ class KmipSession(threading.Thread):
                     "The client certificate could not be loaded from the "
                     "session connection."
                 )
+
+            if self._allowed_cert_fingerprints:
+                fingerprint = binascii.hexlify(
+                    certificate.fingerprint(hashes.SHA256())
+                ).decode('ascii')
+                if fingerprint not in self._allowed_cert_fingerprints:
+                    raise exceptions.PermissionDenied(
+                        "The client certificate is not in the list of "
+                        "allowed client certificates."
+                    )
 
             if self._enable_tls_client_auth:
                 extension = auth.get_extended_key_usage_from_certificate(
