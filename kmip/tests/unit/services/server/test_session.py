@@ -821,6 +821,46 @@ class TestKmipSession(testtools.TestCase):
 
         self.assertEqual(expected.buffer, observed.buffer)
 
+    def test_receive_request_too_large(self):
+        """
+        Test that the session refuses to buffer a request whose advertised
+        length exceeds the maximum request size, and drops the connection.
+        """
+        header = b'\x42\x00\x78\x01\x00\x10\x00\x01'
+
+        kmip_session = session.KmipSession(None, None, None, 'name')
+        kmip_session._logger = mock.MagicMock()
+        kmip_session._receive_bytes = mock.MagicMock(
+            side_effect=[header]
+        )
+
+        self.assertRaises(
+            exceptions.ConnectionClosed,
+            kmip_session._receive_request
+        )
+
+        kmip_session._receive_bytes.assert_called_once_with(8)
+        kmip_session._logger.warning.assert_called_once_with(
+            "Request message length too large: 1048577 bytes, max 1048576 "
+            "bytes. Closing the connection."
+        )
+
+    def test_receive_request_at_size_limit(self):
+        """
+        Test that a request whose advertised length equals the maximum
+        request size is still read.
+        """
+        header = b'\x42\x00\x78\x01\x00\x10\x00\x00'
+
+        kmip_session = session.KmipSession(None, None, None, 'name')
+        kmip_session._receive_bytes = mock.MagicMock(
+            side_effect=[header, b'']
+        )
+
+        kmip_session._receive_request()
+
+        kmip_session._receive_bytes.assert_any_call(1048576)
+
     def test_receive_bytes(self):
         """
         Test that the session can receive a message.

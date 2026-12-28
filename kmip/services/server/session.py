@@ -325,6 +325,18 @@ class KmipSession(threading.Thread):
         header = self._receive_bytes(8)
         message_size = struct.unpack('!I', header[4:])[0]
 
+        if message_size > self._max_request_size:
+            # The payload is never read, so the stream cannot be resumed.
+            # Drop the connection instead of buffering attacker-sized data.
+            self._logger.warning(
+                "Request message length too large: {0} bytes, max {1} "
+                "bytes. Closing the connection.".format(
+                    message_size,
+                    self._max_request_size
+                )
+            )
+            raise exceptions.ConnectionClosed()
+
         payload = self._receive_bytes(message_size)
         data = utils.BytearrayStream(header + payload)
 
@@ -332,7 +344,7 @@ class KmipSession(threading.Thread):
 
     def _receive_bytes(self, message_size):
         bytes_received = 0
-        message = b''
+        message = bytearray()
 
         while bytes_received < message_size:
             partial_message = self._connection.recv(
@@ -345,7 +357,7 @@ class KmipSession(threading.Thread):
                 raise exceptions.ConnectionClosed()
             else:
                 bytes_received += len(partial_message)
-                message += partial_message
+                message.extend(partial_message)
 
         if bytes_received != message_size:
             raise ValueError(
@@ -353,6 +365,7 @@ class KmipSession(threading.Thread):
                 "does not match the advertised header length."
             )
         else:
+            message = bytes(message)
             self._logger.debug(
                 "Request encoding: {}".format(binascii.hexlify(message))
             )
