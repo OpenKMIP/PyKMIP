@@ -465,7 +465,10 @@ class KmipServer(object):
                 enable_tls_client_auth=self.config.settings.get(
                     'enable_tls_client_auth'
                 ),
-                auth_settings=self.config.settings.get('auth_plugins')
+                auth_settings=self.config.settings.get('auth_plugins'),
+                allowed_cert_fingerprints=self.config.settings.get(
+                    'tls_client_cert_fingerprints'
+                )
             )
             s.daemon = True
             s.start()

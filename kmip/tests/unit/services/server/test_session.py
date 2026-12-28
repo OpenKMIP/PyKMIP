@@ -630,6 +630,104 @@ class TestKmipSession(testtools.TestCase):
         )
         self.assertTrue(kmip_session._send_response.called)
 
+    @mock.patch('kmip.services.server.auth.get_certificate_from_connection')
+    @mock.patch('kmip.core.messages.messages.RequestMessage')
+    def test_handle_message_loop_certificate_not_allowed(self,
+                                                         request_mock,
+                                                         cert_mock):
+        """
+        Test that a request is rejected, before the engine is used, when the
+        client certificate is not in the list of allowed fingerprints.
+        """
+        data = utils.BytearrayStream(())
+
+        certificate = mock.MagicMock()
+        certificate.fingerprint.return_value = b'\xab' * 32
+        cert_mock.return_value = certificate
+        kmip_session = session.KmipSession(
+            engine.KmipEngine(),
+            None,
+            None,
+            name='name',
+            enable_tls_client_auth=False,
+            allowed_cert_fingerprints=['cd' * 32]
+        )
+        kmip_session.authenticate = mock.MagicMock()
+        kmip_session._engine = mock.MagicMock()
+        kmip_session._logger = mock.MagicMock()
+        kmip_session._connection = mock.MagicMock()
+        kmip_session._receive_request = mock.MagicMock(return_value=data)
+        kmip_session._send_response = mock.MagicMock()
+
+        kmip_session._handle_message_loop()
+
+        kmip_session._logger.exception.assert_called_once_with(
+            exceptions.PermissionDenied(
+                "The client certificate is not in the list of allowed "
+                "client certificates."
+            )
+        )
+        kmip_session.authenticate.assert_not_called()
+        kmip_session._engine.process_request.assert_not_called()
+        kmip_session._engine.build_error_response.assert_called_once_with(
+            contents.ProtocolVersion(1, 0),
+            enums.ResultReason.AUTHENTICATION_NOT_SUCCESSFUL,
+            "Error verifying the client certificate. "
+            "See server logs for more information."
+        )
+        self.assertTrue(kmip_session._send_response.called)
+
+    @mock.patch('kmip.services.server.auth.get_certificate_from_connection')
+    @mock.patch('kmip.core.messages.messages.RequestMessage')
+    def test_handle_message_loop_certificate_allowed(self,
+                                                     request_mock,
+                                                     cert_mock):
+        """
+        Test that a request is processed when the client certificate is in
+        the list of allowed fingerprints.
+        """
+        data = utils.BytearrayStream(())
+
+        certificate = mock.MagicMock()
+        certificate.fingerprint.return_value = b'\xab' * 32
+        cert_mock.return_value = certificate
+        kmip_session = session.KmipSession(
+            engine.KmipEngine(),
+            None,
+            None,
+            name='name',
+            enable_tls_client_auth=False,
+            allowed_cert_fingerprints=['cd' * 32, 'ab' * 32]
+        )
+        kmip_session.authenticate = mock.MagicMock(
+            return_value=('test', None)
+        )
+        kmip_session._engine = mock.MagicMock()
+        kmip_session._engine.process_request = mock.MagicMock(
+            return_value=(
+                messages.ResponseMessage(
+                    batch_items=[],
+                    response_header=messages.ResponseHeader(
+                        batch_count=contents.BatchCount(0),
+                        protocol_version=contents.ProtocolVersion(1, 2),
+                        time_stamp=contents.TimeStamp(int(time.time()))
+                    )
+                ),
+                None,
+                contents.ProtocolVersion(1, 2)
+            )
+        )
+        kmip_session._logger = mock.MagicMock()
+        kmip_session._connection = mock.MagicMock()
+        kmip_session._receive_request = mock.MagicMock(return_value=data)
+        kmip_session._send_response = mock.MagicMock()
+
+        kmip_session._handle_message_loop()
+
+        kmip_session._logger.exception.assert_not_called()
+        self.assertTrue(kmip_session._engine.process_request.called)
+        kmip_session._engine.build_error_response.assert_not_called()
+
     @mock.patch(
         "kmip.services.server.auth.get_client_identity_from_certificate"
     )
