@@ -557,6 +557,61 @@ class TestKmipServer(testtools.TestCase):
 
     @mock.patch('kmip.services.server.engine.KmipEngine')
     @mock.patch('kmip.services.server.server.KmipServer._setup_logging')
+    def test_setup_connection_handler_max_connections(
+            self,
+            logging_mock,
+            engine_mock
+    ):
+        """
+        Test that the KmipServer closes new connections, without creating a
+        session, once the maximum number of connections has been reached,
+        and accepts them again when a session has finished.
+        """
+        s = server.KmipServer(
+            hostname='127.0.0.1',
+            port=5696,
+            config_path=None,
+            policy_path=None
+        )
+        s._logger = mock.MagicMock()
+        s._engine = engine_mock
+        s.config.settings['max_connections'] = 1
+
+        address = ('127.0.0.1', 5696)
+        active_session = mock.MagicMock()
+        active_session.is_alive.return_value = True
+        s._sessions = [active_session]
+
+        connection = mock.MagicMock()
+        with mock.patch(
+            'kmip.services.server.session.KmipSession.start'
+        ) as session_mock:
+            s._setup_connection_handler(connection, address)
+
+            session_mock.assert_not_called()
+
+        connection.close.assert_called_once_with()
+        s._logger.warning.assert_called_once_with(
+            "Rejecting connection from 127.0.0.1:5696. The maximum number "
+            "of connections (1) has been reached."
+        )
+        self.assertEqual(1, s._session_id)
+
+        active_session.is_alive.return_value = False
+        connection = mock.MagicMock()
+        with mock.patch(
+            'kmip.services.server.session.KmipSession.start'
+        ) as session_mock:
+            s._setup_connection_handler(connection, address)
+
+            session_mock.assert_called_once_with()
+
+        connection.close.assert_not_called()
+        self.assertEqual(2, s._session_id)
+        self.assertEqual(1, len(s._sessions))
+
+    @mock.patch('kmip.services.server.engine.KmipEngine')
+    @mock.patch('kmip.services.server.server.KmipServer._setup_logging')
     def test_setup_connection_handler(self, logging_mock, engine_mock):
         """
         Test that a KmipSession can be successfully created and spun off from

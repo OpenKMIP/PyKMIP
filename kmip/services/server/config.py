@@ -37,6 +37,7 @@ class KmipServerConfig(object):
         self.settings['tls_cipher_suites'] = []
         self.settings['logging_level'] = logging.INFO
         self.settings['auth_plugins'] = []
+        self.settings['max_connections'] = 128
 
         self._expected_settings = [
             'hostname',
@@ -51,7 +52,8 @@ class KmipServerConfig(object):
             'enable_tls_client_auth',
             'tls_cipher_suites',
             'logging_level',
-            'database_path'
+            'database_path',
+            'max_connections'
         ]
 
     def set_setting(self, setting, value):
@@ -95,8 +97,10 @@ class KmipServerConfig(object):
             self._set_tls_cipher_suites(value)
         elif setting == 'logging_level':
             self._set_logging_level(value)
-        else:
+        elif setting == 'database_path':
             self._set_database_path(value)
+        else:
+            self._set_max_connections(value)
 
     def load_settings(self, path):
         """
@@ -183,6 +187,10 @@ class KmipServerConfig(object):
             )
         if parser.has_option('server', 'database_path'):
             self._set_database_path(parser.get('server', 'database_path'))
+        if parser.has_option('server', 'max_connections'):
+            self._set_max_connections(
+                parser.getint('server', 'max_connections')
+            )
 
     def _set_hostname(self, value):
         if isinstance(value, str):
@@ -348,4 +356,16 @@ class KmipServerConfig(object):
             raise exceptions.ConfigurationError(
                 "The database path, if specified, must be a valid path to a "
                 "SQLite database file."
+            )
+
+    def _set_max_connections(self, value):
+        if value is None:
+            self.settings['max_connections'] = 128
+        elif isinstance(value, int) and not isinstance(value, bool) \
+                and value > 0:
+            self.settings['max_connections'] = value
+        else:
+            raise exceptions.ConfigurationError(
+                "The maximum number of connections must be a positive "
+                "integer."
             )

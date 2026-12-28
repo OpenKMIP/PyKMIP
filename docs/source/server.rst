@@ -125,6 +125,13 @@ The different configuration options are defined below:
 * ``database_path``
     A string representing a path to a SQLite database file. The server will
     store all managed objects (e.g., keys, certificates) in this file.
+* ``max_connections``
+    An integer representing the maximum number of client connections the
+    server handles at the same time. Connections are counted from the moment
+    they are accepted, before the TLS handshake, so the limit also applies to
+    peers without a valid client certificate. Additional connections are
+    closed immediately. Only set via the configuration file. Defaults to
+    ``128``.
 
 .. note::
    When installing PyKMIP and deploying the server, you must manually set up
